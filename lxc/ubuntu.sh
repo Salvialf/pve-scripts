@@ -17,6 +17,7 @@ EOF
 )
 APP="Ubuntu"
 var_os_supported="ubuntu"
+var_tags="distro"
 var_devices="yes"
 var_color_primary="color166"
 init_script

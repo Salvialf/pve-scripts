@@ -23,6 +23,8 @@ default_settings() {
   ROOT_PASSWORD=""
   CT_ID=$NEXTID
   CT_HOSTNAME=$APP_SLUG
+  DEFAULT_TAGS="pve-scripts-salvialf${var_tags:+ $var_tags}"
+  TAGS="$DEFAULT_TAGS"
   default_resources
   IPV4="dhcp"
   GATEWAY=""
@@ -87,6 +89,12 @@ is_ipv4() {
 is_dns_name() {
   local label='[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?'
   [ ${#1} -le 255 ] && [[ "$1" =~ ^($label\.)*$label$ ]]
+}
+
+# Space-separated tags in Proxmox's format, or nothing
+is_tag_list() {
+  local tag='[a-z0-9_][a-z0-9_+.-]*'
+  [[ "$1" =~ ^($tag( |$))*$ ]]
 }
 
 # pvesm sizes are in KiB
@@ -500,6 +508,18 @@ step_hostname() {
   CT_HOSTNAME="$name"
 }
 
+step_tags() {
+  local tags="$TAGS"
+  while true; do
+    tags=$(wt --title "TAGS" --inputbox "Set the tags shown in Proxmox\nSeparated by spaces, leave blank for none" "$tags") || return
+    # Lowercase like Proxmox stores them, commas and semicolons become spaces
+    tags=$(awk '{gsub(/[,;]/, " "); $1 = $1; print tolower($0)}' <<< "$tags")
+    is_tag_list "$tags" && break
+    wt --title "TAGS" --msgbox "Invalid tags: $tags\nUse unaccented letters, digits and - _ . +\nA tag starts with a letter, a digit or _"
+  done
+  TAGS="$tags"
+}
+
 step_ct_type() {
   local unprivileged
   unprivileged=$(wt --title "CONTAINER TYPE" --notags --default-item "$UNPRIVILEGED" --menu "Choose the container type" \
@@ -509,11 +529,17 @@ step_ct_type() {
 }
 
 settings_general() {
-  run_steps step_distribution step_version step_ct_id step_hostname step_ct_type
+  run_steps step_distribution step_version step_ct_id step_hostname step_tags step_ct_type
 }
 
 summary_general() {
-  echo "${var_os^} $var_os_version, CT $CT_ID, $CT_HOSTNAME, $([ "$UNPRIVILEGED" == "1" ] && echo unprivileged || echo privileged)"
+  local parts=("${var_os^} $var_os_version" "CT $CT_ID" "$CT_HOSTNAME" "$([ "$UNPRIVILEGED" == "1" ] && echo unprivileged || echo privileged)")
+  if [ -z "$TAGS" ]; then
+    parts+=("no tags")
+  elif [ "$TAGS" != "$DEFAULT_TAGS" ]; then
+    parts+=("custom tags")
+  fi
+  join_list "${parts[@]}"
 }
 
 # Blank means automatic console login
@@ -990,6 +1016,7 @@ settings_summary() {
   echo "${var_os^} version: $var_os_version"
   echo "Container ID: $CT_ID"
   echo "Hostname: $CT_HOSTNAME"
+  echo "Tags: ${TAGS:-none}"
   echo "Container type: $([ "$UNPRIVILEGED" == "1" ] && echo Unprivileged || echo Privileged)"
   echo "Root password: $([ -n "$ROOT_PASSWORD" ] && echo "********" || echo "automatic console login")"
   echo "Root SSH access: $([ "$ROOT_SSH" == "yes" ] && echo enabled || echo disabled)"
@@ -1070,13 +1097,15 @@ create_container() {
   options=(
     -features "$features"
     -hostname "$CT_HOSTNAME"
-    -tags salvialf-pve-scripts
     -net0 "$net0"
     -onboot "$([ "$ONBOOT" == "yes" ] && echo 1 || echo 0)"
     -cores "$CORE_COUNT"
     -memory "$RAM_SIZE"
     -unprivileged "$UNPRIVILEGED"
   )
+  if [ -n "$TAGS" ]; then
+    options+=(-tags "${TAGS// /;}")
+  fi
   if [ -n "$DNS_SERVER" ]; then
     options+=(-nameserver "$DNS_SERVER")
   fi

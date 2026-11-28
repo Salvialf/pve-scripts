@@ -4,6 +4,16 @@
   <p>All notable changes to this project will be documented in this file.</p>
 </div>
 
+## 2026-11-28
+
+### Added
+
+- Containers get a tag for the kind of app they run, such as `dns` for AdGuard Home or `smarthome` for Jeedom. Tags can be changed in the General settings.
+
+### Changed
+
+- The tag of every new container is now `pve-scripts-salvialf` instead of `salvialf-pve-scripts`. Existing containers keep the old one.
+
 ## 2026-11-25
 
 ### Added

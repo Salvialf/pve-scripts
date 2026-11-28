@@ -18,6 +18,7 @@ EOF
 )
 APP="Alpine"
 var_os_supported="alpine"
+var_tags="distro"
 var_devices="yes"
 var_color_primary="color24"
 init_script

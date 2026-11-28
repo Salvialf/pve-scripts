@@ -19,6 +19,7 @@ EOF
 APP="Vaultwarden"
 # Debian has no package, building it needs several GB of RAM at each update
 var_os_supported="alpine"
+var_tags="password-manager"
 var_onboot="yes"
 var_data="/var/lib/vaultwarden:/opt/vaultwarden/data /etc/ssl/vaultwarden/cert.pem /etc/ssl/vaultwarden/key.pem"
 var_color_primary="color26"

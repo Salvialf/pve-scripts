@@ -20,6 +20,7 @@ EOF
 APP="Caddy"
 var_disk_alpine="1"
 var_os_supported="debian ubuntu alpine"
+var_tags="webserver"
 var_onboot="yes"
 var_data="/etc/caddy /var/lib/caddy"
 var_color_primary="color35"

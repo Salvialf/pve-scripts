@@ -19,6 +19,7 @@ EOF
 )
 APP="Mosquitto"
 var_os_supported="debian ubuntu alpine"
+var_tags="mqtt"
 var_onboot="yes"
 var_data="/etc/mosquitto/conf.d /etc/mosquitto/passwd /var/lib/mosquitto"
 var_color_primary="color24"
