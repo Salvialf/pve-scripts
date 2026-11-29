@@ -4,6 +4,12 @@
   <p>All notable changes to this project will be documented in this file.</p>
 </div>
 
+## 2026-11-29
+
+### Added
+
+- [Zigbee2MQTT container](docs/lxc/zigbee2mqtt.md), installed and updated following its official Linux guide. Its setup page chooses the Zigbee adapter and the MQTT broker at first start. **Based on** can restore its data from a backup.
+
 ## 2026-11-28
 
 ### Added

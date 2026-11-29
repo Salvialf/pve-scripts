@@ -1,154 +1,75 @@
 #!/usr/bin/env bash
-source <(curl -s https://raw.githubusercontent.com/tteck/Proxmox/main/misc/build.func)
 # Copyright (c) 2021-2024 tteck
-# Author: tteck (tteckster)
-# License: MIT
-# https://github.com/tteck/Proxmox/raw/main/LICENSE
+# Copyright (c) 2026 Salvialf
+# Author: tteck (tteckster) | Salvialf
+# License: MIT | https://github.com/Salvialf/pve-scripts/raw/main/LICENSE
+# Source: https://www.zigbee2mqtt.io/
 
-function header_info {
-  clear
-  cat <<"EOF"
+COMMON_FUNC=$(curl -fsSL https://raw.githubusercontent.com/Salvialf/pve-scripts/main/lib/common.func) || { echo "Unable to download common.func"; exit 1; }
+source /dev/stdin <<< "$COMMON_FUNC"
+
+LOGO=$(cat <<"EOF"
  _____   _       __             ___   __  _______  ____________
 /__  /  (_)___ _/ /_  ___  ___ |__ \ /  |/  / __ \/_  __/_  __/
-  / /  / / __  / __ \/ _ \/ _ \__/ // /|_/ / / / / / /   / /   
- / /__/ / /_/ / /_/ /  __/  __/ __// /  / / /_/ / / /   / /    
-/____/_/\__, /_.___/\___/\___/____/_/  /_/\___\_\/_/   /_/     
-       /____/ 🐝
- 
+  / /  / / __  / __ \/ _ \/ _ \__/ // /|_/ / / / / / /   / /
+ / /__/ / /_/ / /_/ /  __/  __/ __// /  / / /_/ / / /   / /
+/____/_/\__, /_.___/\___/\___/____/_/  /_/\___\_\/_/   /_/
+       /____/
 EOF
-}
-header_info
-echo -e "Loading..."
+)
 APP="Zigbee2MQTT"
 var_disk="4"
-var_cpu="2"
+# pnpm needs about 1 GB during installs and updates
 var_ram="1024"
-var_os="debian"
-var_version="12"
-variables
-color
-catch_errors
+var_os_supported="debian ubuntu"
+var_tags="smarthome"
+var_onboot="yes"
+var_devices="yes"
+var_data="/opt/zigbee2mqtt/data"
+var_color_primary="color214"
+var_color_theme="dark"
+init_script
 
-function default_settings() {
-  CT_TYPE="0"
-  PW=""
-  CT_ID=$NEXTID
-  HN=$NSAPP
-  DISK_SIZE="$var_disk"
-  CORE_COUNT="$var_cpu"
-  RAM_SIZE="$var_ram"
-  BRG="vmbr0"
-  NET="dhcp"
-  GATE=""
-  APT_CACHER=""
-  APT_CACHER_IP=""
-  DISABLEIP6="no"
-  MTU=""
-  SD=""
-  NS=""
-  MAC=""
-  VLAN=""
-  SSH="no"
-  VERB="no"
-  echo_default
+# Restores the tracked example file that community-scripts containers rename, git pull fails without it
+function app_post_restore() {
+  ct_exec git -C /opt/zigbee2mqtt checkout -- data/configuration.example.yaml
 }
 
-function update_script() {
-  header_info
+# A successful build writes the built commit to dist/.hash
+function zigbee2mqtt_up_to_date() {
+  [ "$(cat dist/.hash 2>/dev/null)" == "$(git rev-parse --short=8 @{upstream})" ]
+}
+
+function app_update() {
   if [[ ! -d /opt/zigbee2mqtt ]]; then
-    msg_error "No ${APP} Installation Found!"
-    exit
+    msg_error "No ${APP} installation found"
+    exit 1
   fi
-  if [[ "$(node -v | cut -d 'v' -f 2)" == "18."* ]]; then
-    if ! command -v npm >/dev/null 2>&1; then
-      echo "Installing NPM..."
-      apt-get install -y npm >/dev/null 2>&1
-      echo "Installed NPM..."
-    fi
-  fi
+  msg_info "Updating $APP"
   cd /opt/zigbee2mqtt
-
-  stop_zigbee2mqtt() {
-    if which systemctl 2>/dev/null >/dev/null; then
-      echo "Shutting down Zigbee2MQTT..."
-      sudo systemctl stop zigbee2mqtt
-    else
-      echo "Skipped stopping Zigbee2MQTT, no systemctl found"
-    fi
-  }
-
-  start_zigbee2mqtt() {
-    if which systemctl 2>/dev/null >/dev/null; then
-      echo "Starting Zigbee2MQTT..."
-      sudo systemctl start zigbee2mqtt
-    else
-      echo "Skipped starting Zigbee2MQTT, no systemctl found"
-    fi
-  }
-
-  set -e
-
-  if [ -d data-backup ]; then
-    echo "ERROR: Backup directory exists. May be previous restoring was failed?"
-    echo "1. Save 'data-backup' and 'data' dirs to safe location to make possibility to restore config later."
-    echo "2. Manually delete 'data-backup' dir and try again."
+  git fetch -q
+  if zigbee2mqtt_up_to_date; then
+    msg_ok "$APP is already up to date ($(node -p "require('./package.json').version"))"
+    return
+  fi
+  # update.sh stops and starts the service with sudo, which the container doesn't have
+  systemctl stop zigbee2mqtt
+  export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+  $STD ./update.sh force
+  systemctl start zigbee2mqtt
+  # update.sh ends successfully even when a step fails
+  if ! zigbee2mqtt_up_to_date; then
+    msg_error "Unable to update $APP, run VERBOSE=yes update to see why"
     exit 1
   fi
-
-  stop_zigbee2mqtt
-
-  echo "Generating a backup of the configuration..."
-  cp -R data data-backup || {
-    echo "Failed to create backup."
-    exit 1
-  }
-
-  echo "Checking if any changes were made to package-lock.json..."
-  git checkout package-lock.json || {
-    echo "Failed to check package-lock.json."
-    exit 1
-  }
-
-  echo "Initiating update..."
-  if ! git pull; then
-    echo "Update failed, temporarily storing changes and trying again."
-    git stash && git pull || (
-      echo "Update failed even after storing changes. Aborting."
-      exit 1
-    )
-  fi
-
-  echo "Acquiring necessary components..."
-  npm ci || {
-    echo "Failed to install necessary components."
-    exit 1
-  }
-
-  echo "Building..."
-  npm run build || {
-    echo "Failed to build new version."
-    exit 1
-  }
-
-  echo "Restoring configuration..."
-  cp -R data-backup/* data || {
-    echo "Failed to restore configuration."
-    exit 1
-  }
-
-  rm -rf data-backup || {
-    echo "Failed to remove backup directory."
-    exit 1
-  }
-
-  start_zigbee2mqtt
-
-  echo "Done!"
-  exit
+  msg_ok "Updated $APP to $(node -p "require('./package.json').version")"
 }
 
-start
-build_container
-description
-
-msg_ok "Completed Successfully!\n"
+create_or_update
+if [ "$BASE_APP_DATA" == "yes" ]; then
+  echo -e "Access ${APP} at the following URL (use its frontend port if it isn't 8080):
+         ${BL}http://$(get_ip):8080${CL}\n"
+else
+  echo -e "Finish the ${APP} setup at the following URL:
+         ${BL}http://$(get_ip):8080${CL}\n"
+fi

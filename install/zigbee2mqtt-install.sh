@@ -1,84 +1,61 @@
 #!/usr/bin/env bash
-
 # Copyright (c) 2021-2024 tteck
-# Author: tteck (tteckster)
-# License: MIT
-# https://github.com/tteck/Proxmox/raw/main/LICENSE
+# Copyright (c) 2026 Salvialf
+# Author: tteck (tteckster) | Salvialf
+# License: MIT | https://github.com/Salvialf/pve-scripts/raw/main/LICENSE
+# Source: https://www.zigbee2mqtt.io/
 
-source /dev/stdin <<< "$FUNCTIONS_FILE_PATH"
-color
-verb_ip6
-catch_errors
-setting_up_container
-network_check
-update_os
+source /dev/stdin <<< "$COMMON_FUNC"
+source /dev/stdin <<< "$INSTALL_FUNC"
+prepare_container
 
-msg_info "Installing Dependencies"
-$STD apt-get install -y curl
-$STD apt-get install -y sudo
-$STD apt-get install -y mc
-$STD apt-get install -y git
-$STD apt-get install -y make
-$STD apt-get install -y g++
-$STD apt-get install -y gcc
-$STD apt-get install -y ca-certificates
-$STD apt-get install -y gnupg
-msg_ok "Installed Dependencies"
+msg_info "Installing git"
+install_packages git
+msg_ok "Installed git"
 
-msg_info "Setting up Node.js Repository"
-mkdir -p /etc/apt/keyrings
-curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
-echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" >/etc/apt/sources.list.d/nodesource.list
-msg_ok "Set up Node.js Repository"
-
+# Node.js 24: Zigbee2MQTT doesn't support Node.js 26 yet, and Node.js 25+ no longer ships corepack
 msg_info "Installing Node.js"
+curl -fsSL -o /etc/apt/keyrings/nodesource.asc https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
+cat <<EOF >/etc/apt/sources.list.d/nodesource.sources
+Types: deb
+URIs: https://deb.nodesource.com/node_24.x
+Suites: nodistro
+Components: main
+Signed-By: /etc/apt/keyrings/nodesource.asc
+EOF
 $STD apt-get update
-$STD apt-get install -y nodejs
-msg_ok "Installed Node.js"
-
-msg_info "Setting up Zigbee2MQTT Repository"
-$STD git clone --depth 1 https://github.com/Koenkk/zigbee2mqtt.git /opt/zigbee2mqtt
-msg_ok "Set up Zigbee2MQTT Repository"
-
-read -r -p "Switch to Edge/dev branch? (y/N) " prompt
-if [[ $prompt == "y" ]]; then
-  DEV="y"
-else
-  DEV="n"
-fi
+install_packages nodejs
+msg_ok "Installed Node.js $(node -v)"
 
 msg_info "Installing Zigbee2MQTT"
+$STD git clone --depth 1 https://github.com/Koenkk/zigbee2mqtt.git /opt/zigbee2mqtt
 cd /opt/zigbee2mqtt
-if [[ $DEV == "y" ]]; then
-$STD git fetch origin dev:dev
-$STD git checkout dev
-$STD git pull
-fi
-$STD npm ci
-msg_ok "Installed Zigbee2MQTT"
+corepack enable
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+$STD pnpm install --frozen-lockfile
+$STD pnpm run build
+msg_ok "Installed Zigbee2MQTT $(node -p "require('./package.json').version")"
 
-msg_info "Creating Service"
-service_path="/etc/systemd/system/zigbee2mqtt.service"
-echo "[Unit]
-Description=zigbee2mqtt
-After=network.target
+msg_info "Creating the Zigbee2MQTT service"
+# Not Type=notify like the official guide: Zigbee2MQTT only notifies systemd once its setup page is filled
+cat <<EOF >/etc/systemd/system/zigbee2mqtt.service
+[Unit]
+Description=Zigbee2MQTT
+Wants=network-online.target
+After=network-online.target
+
 [Service]
-Environment=NODE_ENV=production
-ExecStart=/usr/bin/npm start
-WorkingDirectory=/opt/zigbee2mqtt
-StandardOutput=inherit
-StandardError=inherit
-Restart=always
 User=root
+WorkingDirectory=/opt/zigbee2mqtt
+ExecStart=/usr/bin/node index.js
+Environment=NODE_ENV=production
+Restart=always
+RestartSec=10s
+
 [Install]
-WantedBy=multi-user.target" >$service_path
-$STD systemctl enable zigbee2mqtt.service
-msg_ok "Created Service"
+WantedBy=multi-user.target
+EOF
+enable_service zigbee2mqtt
+msg_ok "Created the Zigbee2MQTT service"
 
-motd_ssh
-customize
-
-msg_info "Cleaning up"
-$STD apt-get -y autoremove
-$STD apt-get -y autoclean
-msg_ok "Cleaned"
+finish_container
