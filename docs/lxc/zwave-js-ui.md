@@ -20,7 +20,7 @@ At the end, the script shows the URL of the Z-Wave JS UI interface, on port `809
 | Setting | Value |
 |---|---|
 | OS | Latest Debian |
-| CPU | 2 vCPU |
+| CPU | 1 vCPU |
 | RAM | 1024 MiB |
 | Disk | 4 GiB |
 | Network | DHCP on `vmbr0` |

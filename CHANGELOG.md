@@ -10,6 +10,10 @@
 
 - [Zigbee2MQTT container](docs/lxc/zigbee2mqtt.md), installed and updated following its official Linux guide. Its setup page chooses the Zigbee adapter and the MQTT broker at first start. **Based on** can restore its data from a backup.
 
+### Changed
+
+- New Z-Wave JS UI containers get 1 vCPU instead of 2. Existing containers keep theirs.
+
 ## 2026-11-28
 
 ### Added
