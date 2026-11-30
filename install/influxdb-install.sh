@@ -1,62 +1,34 @@
 #!/usr/bin/env bash
-
 # Copyright (c) 2021-2024 tteck
-# Author: tteck (tteckster)
-# License: MIT
-# https://github.com/tteck/Proxmox/raw/main/LICENSE
+# Copyright (c) 2026 Salvialf
+# Author: tteck (tteckster) | Salvialf
+# License: MIT | https://github.com/Salvialf/pve-scripts/raw/main/LICENSE
+# Source: https://www.influxdata.com/
 
-source /dev/stdin <<< "$FUNCTIONS_FILE_PATH"
-color
-verb_ip6
-catch_errors
-setting_up_container
-network_check
-update_os
+source /dev/stdin <<< "$COMMON_FUNC"
+source /dev/stdin <<< "$INSTALL_FUNC"
+prepare_container
 
-msg_info "Installing Dependencies"
-$STD apt-get install -y curl
-$STD apt-get install -y sudo
-$STD apt-get install -y mc
-$STD apt-get install -y lsb-base
-$STD apt-get install -y lsb-release
-$STD apt-get install -y gnupg2
-msg_ok "Installed Dependencies"
+case "$INFLUXDB_VERSION" in
+  1) package="influxdb" service="influxdb" ;;
+  2) package="influxdb2" service="influxdb" ;;
+  3) package="influxdb3-core" service="influxdb3-core" ;;
+esac
 
-msg_info "Setting up InfluxDB Repository"
-wget -qO- https://repos.influxdata.com/influxdata-archive_compat.key | gpg --dearmor > /etc/apt/trusted.gpg.d/influxdata-archive_compat.gpg
-echo "deb [signed-by=/etc/apt/trusted.gpg.d/influxdata-archive_compat.gpg] https://repos.influxdata.com/debian stable main" > /etc/apt/sources.list.d/influxdata.list
-msg_ok "Set up InfluxDB Repository"
-
-read -r -p "Which version of InfluxDB to install? (1 or 2) " prompt
-if [[ $prompt == "2" ]]; then
-  INFLUX="2"
-else
-  INFLUX="1"
-fi
-
-msg_info "Installing InfluxDB"
+msg_info "Installing InfluxDB ${INFLUXDB_VERSION}"
+curl -fsSL -o /etc/apt/keyrings/influxdata.asc https://repos.influxdata.com/influxdata-archive.key
+cat <<EOF >/etc/apt/sources.list.d/influxdata.sources
+Types: deb
+URIs: https://repos.influxdata.com/debian
+Suites: stable
+Components: main
+Signed-By: /etc/apt/keyrings/influxdata.asc
+EOF
 $STD apt-get update
-if [[ $INFLUX == "2" ]]; then
-  $STD apt-get install -y influxdb2
-else
-  $STD apt-get install -y influxdb
-  wget -q https://dl.influxdata.com/chronograf/releases/chronograf_1.10.1_amd64.deb
-  $STD dpkg -i chronograf_1.10.1_amd64.deb
-fi
-$STD systemctl enable --now influxdb
-msg_ok "Installed InfluxDB"
+install_packages "$package"
+# The packages enable the service without starting it
+enable_service "$service"
+version=$(dpkg-query -W -f='${Version}' "$package")
+msg_ok "Installed InfluxDB ${version%-*}"
 
-read -r -p "Would you like to add Telegraf? <y/N> " prompt
-if [[ "${prompt,,}" =~ ^(y|yes)$ ]]; then
-  msg_info "Installing Telegraf"
-  $STD apt-get install -y telegraf
-  msg_ok "Installed Telegraf"
-fi
-
-motd_ssh
-customize
-
-msg_info "Cleaning up"
-$STD apt-get -y autoremove
-$STD apt-get -y autoclean
-msg_ok "Cleaned"
+finish_container

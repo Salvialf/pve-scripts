@@ -4,6 +4,12 @@
   <p>All notable changes to this project will be documented in this file.</p>
 </div>
 
+## 2026-11-30
+
+### Added
+
+- [InfluxDB container](docs/lxc/influxdb.md) with a choice of InfluxDB 1, 2 or 3 from the official InfluxData repository. **Based on** can restore its data from a backup.
+
 ## 2026-11-29
 
 ### Added
