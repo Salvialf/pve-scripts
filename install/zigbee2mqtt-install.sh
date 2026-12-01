@@ -13,19 +13,7 @@ msg_info "Installing git"
 install_packages git
 msg_ok "Installed git"
 
-# Node.js 24: Zigbee2MQTT doesn't support Node.js 26 yet, and Node.js 25+ no longer ships corepack
-msg_info "Installing Node.js"
-curl -fsSL -o /etc/apt/keyrings/nodesource.asc https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
-cat <<EOF >/etc/apt/sources.list.d/nodesource.sources
-Types: deb
-URIs: https://deb.nodesource.com/node_24.x
-Suites: nodistro
-Components: main
-Signed-By: /etc/apt/keyrings/nodesource.asc
-EOF
-$STD apt-get update
-install_packages nodejs
-msg_ok "Installed Node.js $(node -v)"
+install_nodejs
 
 msg_info "Installing Zigbee2MQTT"
 $STD git clone --depth 1 https://github.com/Koenkk/zigbee2mqtt.git /opt/zigbee2mqtt

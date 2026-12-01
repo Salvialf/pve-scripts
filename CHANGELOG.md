@@ -4,6 +4,12 @@
   <p>All notable changes to this project will be documented in this file.</p>
 </div>
 
+## 2026-12-01
+
+### Fixed
+
+- Zigbee2MQTT's `update` downloads the NodeSource repository key again each time. A renewed key no longer stops Node.js updates.
+
 ## 2026-11-30
 
 ### Added
