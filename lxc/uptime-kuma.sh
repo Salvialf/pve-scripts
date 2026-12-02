@@ -1,96 +1,76 @@
 #!/usr/bin/env bash
-source <(curl -s https://raw.githubusercontent.com/tteck/Proxmox/main/misc/build.func)
 # Copyright (c) 2021-2024 tteck
-# Author: tteck (tteckster)
-# License: MIT
-# https://github.com/tteck/Proxmox/raw/main/LICENSE
+# Copyright (c) 2026 Salvialf
+# Author: tteck (tteckster) | Salvialf
+# License: MIT | https://github.com/Salvialf/pve-scripts/raw/main/LICENSE
+# Source: https://uptime.kuma.pet/
 
-function header_info {
-clear
-cat <<"EOF"
-   __  __      __  _                   __ __                     
+COMMON_FUNC=$(curl -fsSL https://raw.githubusercontent.com/Salvialf/pve-scripts/main/lib/common.func) || { echo "Unable to download common.func"; exit 1; }
+source /dev/stdin <<< "$COMMON_FUNC"
+
+LOGO=$(cat <<"EOF"
+   __  __      __  _                   __ __
   / / / /___  / /_(_)___ ___  ___     / //_/_  ______ ___  ____ _
- / / / / __ \/ __/ / __  __ \/ _ \   / ,< / / / / __  __ \/ __  /
-/ /_/ / /_/ / /_/ / / / / / /  __/  / /| / /_/ / / / / / / /_/ / 
-\____/ .___/\__/_/_/ /_/ /_/\___/  /_/ |_\__,_/_/ /_/ /_/\__,_/  
-    /_/                                                          
- 
+ / / / / __ \/ __/ / __ `__ \/ _ \   / ,< / / / / __ `__ \/ __ `/
+/ /_/ / /_/ / /_/ / / / / / /  __/  / /| / /_/ / / / / / / /_/ /
+\____/ .___/\__/_/_/ /_/ /_/\___/  /_/ |_\__,_/_/ /_/ /_/\__,_/
+    /_/
 EOF
-}
-header_info
-echo -e "Loading..."
+)
 APP="Uptime Kuma"
 var_disk="4"
-var_cpu="1"
+# npm needs about 500 MB during installs and updates
 var_ram="1024"
-var_os="debian"
-var_version="12"
-variables
-color
-catch_errors
+var_os_supported="debian ubuntu"
+var_tags="monitoring"
+var_onboot="yes"
+var_data="/var/lib/uptime-kuma:/opt/uptime-kuma/data"
+var_nodejs="26"
+var_color_primary="color78"
+var_color_theme="dark"
+init_script
 
-function default_settings() {
-  CT_TYPE="1"
-  PW=""
-  CT_ID=$NEXTID
-  HN=$NSAPP
-  DISK_SIZE="$var_disk"
-  CORE_COUNT="$var_cpu"
-  RAM_SIZE="$var_ram"
-  BRG="vmbr0"
-  NET="dhcp"
-  GATE=""
-  APT_CACHER=""
-  APT_CACHER_IP=""
-  DISABLEIP6="no"
-  MTU=""
-  SD=""
-  NS=""
-  MAC=""
-  VLAN=""
-  SSH="no"
-  VERB="no"
-  echo_default
+# Latest stable release of major version $1
+function uptime_kuma_release() {
+  curl -fsSL "https://api.github.com/repos/louislam/uptime-kuma/releases?per_page=100" |
+    node -e 'const releases = JSON.parse(require("fs").readFileSync(0)); console.log(releases.find((release) => !release.prerelease && release.tag_name.startsWith(process.argv[1] + ".")).tag_name)' "$1"
 }
 
-function update_script() {
-header_info
-if [[ ! -d /opt/uptime-kuma ]]; then msg_error "No ${APP} Installation Found!"; exit; fi
-  if [[ "$(node -v | cut -d 'v' -f 2)" == "18."* ]]; then
-    if ! command -v npm >/dev/null 2>&1; then
-      echo "Installing NPM..."
-      apt-get install -y npm >/dev/null 2>&1
-      echo "Installed NPM..."
-    fi
+function app_update() {
+  if [[ ! -d /opt/uptime-kuma ]]; then
+    msg_error "No ${APP} installation found"
+    exit 1
   fi
-LATEST=$(curl -sL https://api.github.com/repos/louislam/uptime-kuma/releases/latest | grep '"tag_name":' | cut -d'"' -f4)
-msg_info "Stopping ${APP}"
-sudo systemctl stop uptime-kuma &>/dev/null
-msg_ok "Stopped ${APP}"
-
-cd /opt/uptime-kuma
-
-msg_info "Pulling ${APP} ${LATEST}"
-git fetch --all &>/dev/null
-git checkout $LATEST --force &>/dev/null
-msg_ok "Pulled ${APP} ${LATEST}"
-
-msg_info "Updating ${APP} to ${LATEST}"
-npm install --production &>/dev/null
-npm run download-dist &>/dev/null
-msg_ok "Updated ${APP}"
-
-msg_info "Starting ${APP}"
-sudo systemctl start uptime-kuma &>/dev/null
-msg_ok "Started ${APP}"
-msg_ok "Updated Successfully"
-exit
+  local installed release
+  cd /opt/uptime-kuma
+  installed=$(node -p "require('./package.json').version")
+  release=$(curl -fsSL https://api.github.com/repos/louislam/uptime-kuma/releases/latest | grep -o '"tag_name": *"[^"]*"' | cut -d'"' -f4)
+  if [ "${release%%.*}" -gt "${installed%%.*}" ] && ! wt --defaultno --title "UPTIME KUMA ${release%%.*}" --yesno "Uptime Kuma $release is available, this container runs $installed.\nIts first start migrates the database, which can take long and can't be undone: back up the container from Proxmox first.\nUpgrade now?"; then
+    release=$(uptime_kuma_release "${installed%%.*}")
+  fi
+  if [ "$release" == "$installed" ]; then
+    msg_ok "$APP is already up to date ($installed)"
+    return
+  fi
+  msg_info "Updating $APP to $release"
+  # Before stopping anything: a release without its web interface leaves the installed version running
+  curl -fsSL -o /tmp/uptime-kuma-dist.tar.gz "https://github.com/louislam/uptime-kuma/releases/download/${release}/dist.tar.gz"
+  systemctl stop uptime-kuma
+  $STD git fetch --depth 1 origin tag "$release"
+  $STD git checkout --force "$release"
+  $STD npm install --omit dev --no-audit
+  rm -rf dist
+  tar -xzf /tmp/uptime-kuma-dist.tar.gz
+  rm /tmp/uptime-kuma-dist.tar.gz
+  systemctl start uptime-kuma
+  msg_ok "Updated $APP to $release"
 }
 
-start
-build_container
-description
-
-msg_ok "Completed Successfully!\n"
-echo -e "${APP} should be reachable by going to the following URL.
-         ${BL}http://${IP}:3001${CL} \n"
+create_or_update
+if [ "$BASE_APP_DATA" == "yes" ]; then
+  echo -e "Access ${APP} at the following URL:
+         ${BL}http://$(get_ip):3001${CL}\n"
+else
+  echo -e "Finish the ${APP} setup at the following URL:
+         ${BL}http://$(get_ip):3001${CL}\n"
+fi

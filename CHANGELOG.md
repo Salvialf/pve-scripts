@@ -4,6 +4,12 @@
   <p>All notable changes to this project will be documented in this file.</p>
 </div>
 
+## 2026-12-02
+
+### Added
+
+- [Uptime Kuma container](docs/lxc/uptime-kuma.md) with its latest release from GitHub. `update` asks before moving to a new major version, whose database migration can't be undone. **Based on** can restore its data from a backup.
+
 ## 2026-12-01
 
 ### Fixed
