@@ -16,7 +16,7 @@ LOGO=$(cat <<"EOF"
 /_/  |_\__,_/\____/\__,_/\__,_/_/   \__,_/  /_/ /_/\____/_/ /_/ /_/\___/
 EOF
 )
-APP="AdGuard-Home"
+APP="AdGuard Home"
 var_disk_debian="3"
 var_disk_alpine="2"
 var_os_supported="debian ubuntu alpine"
