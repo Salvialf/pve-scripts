@@ -10,6 +10,10 @@
 
 - **Breaking**: Debian and Ubuntu Caddy containers now set up the Caddy repository like the other apps. In a container created before this date, `update` fails until the old repository files are removed. To fix it, run once in the container's console: `rm /etc/apt/sources.list.d/caddy-stable.list /usr/share/keyrings/caddy-stable-archive-keyring.gpg`
 
+### Fixed
+
+- `update` stops before changing anything when the container doesn't hold the app, now for every app (Jeedom, Mosquitto and Vaultwarden had no such check).
+
 ## 2026-12-02
 
 ### Added

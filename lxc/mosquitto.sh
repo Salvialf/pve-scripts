@@ -21,6 +21,7 @@ APP="Mosquitto"
 var_os_supported="debian ubuntu alpine"
 var_tags="mqtt"
 var_onboot="yes"
+var_install_path="/usr/sbin/mosquitto"
 var_data="/etc/mosquitto/conf.d /etc/mosquitto/passwd /var/lib/mosquitto"
 var_color_primary="color24"
 app_settings=(step_mosquitto_user step_mosquitto_password)
@@ -113,10 +114,7 @@ function app_update() {
 
 # Run by RESET_MQTT_PASSWORD=yes update, the user is added when missing
 function reset_mqtt_password() {
-  if [ ! -f /etc/mosquitto/passwd ]; then
-    msg_error "No ${APP} installation found"
-    exit 1
-  fi
+  install_check
   MOSQUITTO_USER=$(sed -n '1s/:.*//p' /etc/mosquitto/passwd)
   MOSQUITTO_PASSWORD=""
   step_mosquitto_user || exit-script

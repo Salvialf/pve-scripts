@@ -22,6 +22,7 @@ var_ram="1024"
 var_os_supported="debian ubuntu"
 var_tags="database"
 var_onboot="yes"
+var_install_path="/usr/bin/influxd /usr/bin/influxdb3"
 var_data="/etc/influxdb/influxdb.conf /etc/influxdb/config.toml /var/lib/influxdb /etc/influxdb3 /var/lib/influxdb3"
 var_apt_repository="influxdata https://repos.influxdata.com/influxdata-archive.key https://repos.influxdata.com/debian stable main"
 var_color_primary="color17"
@@ -83,10 +84,6 @@ function app_check() {
 }
 
 function app_pre_update() {
-  if [[ ! -f /etc/apt/sources.list.d/influxdata.sources ]]; then
-    msg_error "No ${APP} installation found"
-    exit 1
-  fi
   INFLUXD_VERSION=$(influxd version 2>/dev/null || true)
 }
 

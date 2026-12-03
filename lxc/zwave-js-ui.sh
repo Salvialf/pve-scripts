@@ -23,15 +23,12 @@ var_os_supported="debian ubuntu"
 var_tags="smarthome"
 var_onboot="yes"
 var_devices="yes"
+var_install_path="/opt/zwave-js-ui"
 var_data="/var/lib/zwave-js-ui:/opt/zwave_store:/opt/zwave-js-ui/store"
 var_color_primary="color25"
 init_script
 
 function app_update() {
-  if [[ ! -d /opt/zwave-js-ui ]]; then
-    msg_error "No ${APP} installation found"
-    exit 1
-  fi
   local release
   msg_info "Updating $APP"
   release=$(curl -fsSL https://api.github.com/repos/zwave-js/zwave-js-ui/releases/latest | grep -o '"tag_name": *"[^"]*"' | cut -d'"' -f4)

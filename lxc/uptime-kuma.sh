@@ -24,6 +24,7 @@ var_ram="1024"
 var_os_supported="debian ubuntu"
 var_tags="monitoring"
 var_onboot="yes"
+var_install_path="/opt/uptime-kuma"
 var_data="/var/lib/uptime-kuma:/opt/uptime-kuma/data"
 var_nodejs="26"
 var_color_primary="color78"
@@ -37,10 +38,6 @@ function uptime_kuma_release() {
 }
 
 function app_update() {
-  if [[ ! -d /opt/uptime-kuma ]]; then
-    msg_error "No ${APP} installation found"
-    exit 1
-  fi
   local installed release
   cd /opt/uptime-kuma
   installed=$(node -p "require('./package.json').version")

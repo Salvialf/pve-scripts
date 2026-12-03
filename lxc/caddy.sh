@@ -22,18 +22,12 @@ var_disk_alpine="1"
 var_os_supported="debian ubuntu alpine"
 var_tags="webserver"
 var_onboot="yes"
+var_install_path="/usr/bin/caddy /usr/sbin/caddy"
 var_data="/etc/caddy /var/lib/caddy"
 var_apt_repository="caddy https://dl.cloudsmith.io/public/caddy/stable/gpg.key https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main"
 var_color_primary="color35"
 var_color_theme="dark"
 init_script
-
-function app_pre_update() {
-  if [[ ! -f /etc/caddy/Caddyfile ]]; then
-    msg_error "No ${APP} installation found"
-    exit 1
-  fi
-}
 
 # Unlike apt, Alpine doesn't restart a service when its package is upgraded
 function app_update() {

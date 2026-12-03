@@ -27,6 +27,7 @@ var_onboot="yes"
 var_devices="yes"
 var_tun="yes"
 var_tun_note="Jeedom uses it for its DNS service"
+var_install_path="/var/www/html/core/config/version"
 var_color_primary="color106"
 var_color_theme="dark"
 app_settings=(step_jeedom_branch step_jeedom_other_branch)

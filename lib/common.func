@@ -184,6 +184,20 @@ is_alpine() {
   [ -f /etc/alpine-release ]
 }
 
+# Stops another app's script run in this container: one of the var_install_path paths must exist
+install_check() {
+  local path
+  for path in ${var_install_path:-}; do
+    if [ -e "$path" ]; then
+      return
+    fi
+  done
+  if [ -n "${var_install_path:-}" ]; then
+    msg_error "No ${APP} installation found"
+    exit 1
+  fi
+}
+
 # Tested versions only, not a minimum: a new major has to be checked before it gets added
 pve_check() {
   if ! is_pve; then

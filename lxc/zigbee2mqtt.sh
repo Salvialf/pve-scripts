@@ -25,6 +25,7 @@ var_os_supported="debian ubuntu"
 var_tags="smarthome"
 var_onboot="yes"
 var_devices="yes"
+var_install_path="/opt/zigbee2mqtt"
 var_data="/opt/zigbee2mqtt/data"
 # Zigbee2MQTT doesn't support Node.js 26 yet, and Node.js 25+ no longer ships corepack
 var_nodejs="24"
@@ -43,10 +44,6 @@ function zigbee2mqtt_up_to_date() {
 }
 
 function app_update() {
-  if [[ ! -d /opt/zigbee2mqtt ]]; then
-    msg_error "No ${APP} installation found"
-    exit 1
-  fi
   msg_info "Updating $APP"
   cd /opt/zigbee2mqtt
   git fetch -q

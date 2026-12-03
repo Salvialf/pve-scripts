@@ -327,9 +327,10 @@ clean_packages() {
 
 # Run by the update command
 update_container() {
+  install_check
   wt --title "UPDATE CONTAINER" --yesno "This will update the ${APP} LXC. Proceed?" || exit-script
   std_mode
-  # Optional in the lxc script: app_pre_update prepares apt (e.g. a repository key), app_update updates what apt doesn't
+  # Optional in the lxc script: app_pre_update runs before the packages are upgraded, app_update updates what apt/apk doesn't
   if declare -F app_pre_update >/dev/null; then
     app_pre_update
   fi

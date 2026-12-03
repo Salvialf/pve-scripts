@@ -21,6 +21,7 @@ APP="Vaultwarden"
 var_os_supported="alpine"
 var_tags="password-manager"
 var_onboot="yes"
+var_install_path="/usr/bin/vaultwarden"
 var_data="/var/lib/vaultwarden:/opt/vaultwarden/data /etc/ssl/vaultwarden/cert.pem /etc/ssl/vaultwarden/key.pem"
 var_color_primary="color26"
 app_settings=(step_vaultwarden_https step_vaultwarden_admin_token)
@@ -94,10 +95,7 @@ function app_update() {
 
 # Run by RESET_ADMIN_TOKEN=yes update, blank disables the admin page
 function reset_admin_token() {
-  if [ ! -f /etc/conf.d/vaultwarden ]; then
-    msg_error "No ${APP} installation found"
-    exit 1
-  fi
+  install_check
   local hash config=/var/lib/vaultwarden/config.json
   VAULTWARDEN_ADMIN_TOKEN=""
   step_vaultwarden_admin_token || exit-script
