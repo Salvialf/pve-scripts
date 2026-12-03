@@ -4,6 +4,12 @@
   <p>All notable changes to this project will be documented in this file.</p>
 </div>
 
+## 2026-12-03
+
+### Changed
+
+- **Breaking**: Debian and Ubuntu Caddy containers now set up the Caddy repository like the other apps. In a container created before this date, `update` fails until the old repository files are removed. To fix it, run once in the container's console: `rm /etc/apt/sources.list.d/caddy-stable.list /usr/share/keyrings/caddy-stable-archive-keyring.gpg`
+
 ## 2026-12-02
 
 ### Added

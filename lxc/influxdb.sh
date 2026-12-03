@@ -23,6 +23,7 @@ var_os_supported="debian ubuntu"
 var_tags="database"
 var_onboot="yes"
 var_data="/etc/influxdb/influxdb.conf /etc/influxdb/config.toml /var/lib/influxdb /etc/influxdb3 /var/lib/influxdb3"
+var_apt_repository="influxdata https://repos.influxdata.com/influxdata-archive.key https://repos.influxdata.com/debian stable main"
 var_color_primary="color17"
 app_settings=(step_influxdb_version)
 init_script
@@ -86,8 +87,6 @@ function app_pre_update() {
     msg_error "No ${APP} installation found"
     exit 1
   fi
-  # InfluxData renews its repository key: a copy kept from the install would end up expired and block its updates
-  curl -fsSL -o /etc/apt/keyrings/influxdata.asc https://repos.influxdata.com/influxdata-archive.key
   INFLUXD_VERSION=$(influxd version 2>/dev/null || true)
 }
 

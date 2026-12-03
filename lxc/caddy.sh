@@ -23,6 +23,7 @@ var_os_supported="debian ubuntu alpine"
 var_tags="webserver"
 var_onboot="yes"
 var_data="/etc/caddy /var/lib/caddy"
+var_apt_repository="caddy https://dl.cloudsmith.io/public/caddy/stable/gpg.key https://dl.cloudsmith.io/public/caddy/stable/deb/debian any-version main"
 var_color_primary="color35"
 var_color_theme="dark"
 init_script
@@ -31,10 +32,6 @@ function app_pre_update() {
   if [[ ! -f /etc/caddy/Caddyfile ]]; then
     msg_error "No ${APP} installation found"
     exit 1
-  fi
-  # Caddy renews its repository key: a copy kept from the install would end up expired and block its updates
-  if ! is_alpine; then
-    curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor >/usr/share/keyrings/caddy-stable-archive-keyring.gpg
   fi
 }
 

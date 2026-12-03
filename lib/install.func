@@ -165,16 +165,23 @@ enable_service() {
   fi
 }
 
+# Repository $1 signed by the key at URL $2, with URI $3, suite $4 and components $5...
+apt_repository() {
+  local name="$1" key="$2" uri="$3" suite="$4"
+  shift 4
+  curl -fsSL -o "/etc/apt/keyrings/${name}.asc" "$key"
+  cat <<EOF >"/etc/apt/sources.list.d/${name}.sources"
+Types: deb
+URIs: $uri
+Suites: $suite
+Components: $*
+Signed-By: /etc/apt/keyrings/${name}.asc
+EOF
+}
+
 # NodeSource repository for the Node.js major version the lxc script sets in var_nodejs
 nodejs_repository() {
-  curl -fsSL -o /etc/apt/keyrings/nodesource.asc https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
-  cat <<EOF >/etc/apt/sources.list.d/nodesource.sources
-Types: deb
-URIs: https://deb.nodesource.com/node_${var_nodejs}.x
-Suites: nodistro
-Components: main
-Signed-By: /etc/apt/keyrings/nodesource.asc
-EOF
+  apt_repository nodesource https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key "https://deb.nodesource.com/node_${var_nodejs}.x" nodistro main
 }
 
 install_nodejs() {
@@ -325,6 +332,10 @@ update_container() {
   # Optional in the lxc script: app_pre_update prepares apt (e.g. a repository key), app_update updates what apt doesn't
   if declare -F app_pre_update >/dev/null; then
     app_pre_update
+  fi
+  # Picks up a renewed repository key
+  if [ -n "${var_apt_repository:-}" ] && ! is_alpine; then
+    apt_repository $var_apt_repository
   fi
   # Picks up a renewed NodeSource key, and a new Node.js version set in the lxc script
   if [ -n "${var_nodejs:-}" ]; then

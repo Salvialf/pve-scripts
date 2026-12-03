@@ -19,14 +19,8 @@ if is_alpine; then
   enable_service caddy
   msg_ok "Installed Caddy"
 else
-  msg_info "Installing gpg"
-  install_packages gpg
-  msg_ok "Installed gpg"
-
   msg_info "Installing Caddy"
-  curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor >/usr/share/keyrings/caddy-stable-archive-keyring.gpg
-  curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt >/etc/apt/sources.list.d/caddy-stable.list
-  chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
+  apt_repository $var_apt_repository
   $STD apt-get update
   install_packages caddy
   msg_ok "Installed Caddy"

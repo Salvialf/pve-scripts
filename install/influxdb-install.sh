@@ -16,14 +16,7 @@ case "$INFLUXDB_VERSION" in
 esac
 
 msg_info "Installing InfluxDB ${INFLUXDB_VERSION}"
-curl -fsSL -o /etc/apt/keyrings/influxdata.asc https://repos.influxdata.com/influxdata-archive.key
-cat <<EOF >/etc/apt/sources.list.d/influxdata.sources
-Types: deb
-URIs: https://repos.influxdata.com/debian
-Suites: stable
-Components: main
-Signed-By: /etc/apt/keyrings/influxdata.asc
-EOF
+apt_repository $var_apt_repository
 $STD apt-get update
 install_packages "$package"
 # The packages enable the service without starting it
