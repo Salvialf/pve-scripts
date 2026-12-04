@@ -1,71 +1,40 @@
 #!/usr/bin/env bash
-source <(curl -s https://raw.githubusercontent.com/tteck/Proxmox/main/misc/build.func)
 # Copyright (c) 2021-2024 tteck
-# Author: tteck (tteckster)
-# License: MIT
-# https://github.com/tteck/Proxmox/raw/main/LICENSE
+# Copyright (c) 2026 Salvialf
+# Author: tteck (tteckster) | Salvialf
+# License: MIT | https://github.com/Salvialf/pve-scripts/raw/main/LICENSE
+# Source: https://grafana.com/
 
-function header_info {
-clear
-cat <<"EOF"
-   ______           ____                 
+COMMON_FUNC=$(curl -fsSL https://raw.githubusercontent.com/Salvialf/pve-scripts/main/lib/common.func) || { echo "Unable to download common.func"; exit 1; }
+source /dev/stdin <<< "$COMMON_FUNC"
+
+LOGO=$(cat <<"EOF"
+   ______           ____
   / ____/________ _/ __/___ _____  ____ _
  / / __/ ___/ __  / /_/ __  / __ \/ __  /
-/ /_/ / /  / /_/ / __/ /_/ / / / / /_/ / 
-\____/_/   \__,_/_/  \__,_/_/ /_/\__,_/  
- 
+/ /_/ / /  / /_/ / __/ /_/ / / / / /_/ /
+\____/_/   \__,_/_/  \__,_/_/ /_/\__,_/
 EOF
-}
-header_info
-echo -e "Loading..."
+)
 APP="Grafana"
-var_disk="2"
-var_cpu="1"
-var_ram="512"
-var_os="debian"
-var_version="12"
-variables
-color
-catch_errors
+var_disk="4"
+var_os_supported="debian ubuntu"
+var_tags="monitoring"
+var_onboot="yes"
+var_install_path="/usr/share/grafana/bin/grafana"
+var_data="/etc/grafana /var/lib/grafana/grafana.db /var/lib/grafana/plugins"
+var_service="grafana-server"
+var_apt_repository="grafana https://apt.grafana.com/gpg.key https://apt.grafana.com stable main"
+var_color_primary="color202"
+var_color_theme="dark"
+init_script
 
-function default_settings() {
-  CT_TYPE="1"
-  PW=""
-  CT_ID=$NEXTID
-  HN=$NSAPP
-  DISK_SIZE="$var_disk"
-  CORE_COUNT="$var_cpu"
-  RAM_SIZE="$var_ram"
-  BRG="vmbr0"
-  NET="dhcp"
-  GATE=""
-  APT_CACHER=""
-  APT_CACHER_IP=""
-  DISABLEIP6="no"
-  MTU=""
-  SD=""
-  NS=""
-  MAC=""
-  VLAN=""
-  SSH="no"
-  VERB="no"
-  echo_default
-}
-
-function update_script() {
-header_info
-if [[ ! -f /etc/apt/sources.list.d/grafana.list ]]; then msg_error "No ${APP} Installation Found!"; exit; fi
-msg_info "Updating ${APP}"
-apt-get update &>/dev/null
-apt-get -y upgrade &>/dev/null
-msg_ok "Updated Successfully"
-exit
-}
-
-start
-build_container
-description
-
-msg_ok "Completed Successfully!\n"
-echo -e "${APP} should be reachable by going to the following URL.
-         ${BL}http://${IP}:3000${CL} \n"
+create_or_update
+if [ "$BASE_APP_DATA" == "yes" ]; then
+  echo -e "Access ${APP} at the following URL:
+         ${BL}http://$(get_ip):3000${CL}\n"
+else
+  echo -e "Access ${APP} at the following URL:
+         ${BL}http://$(get_ip):3000${CL}
+         Default login: ${BL}admin${CL}/${BL}admin${CL}, ${APP} then asks for a new password\n"
+fi

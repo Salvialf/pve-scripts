@@ -1,6 +1,6 @@
 # InfluxDB LXC
 
-[InfluxDB](https://www.influxdata.com/) is a time series database: home automation software, monitoring agents and dashboards such as Grafana store and read measurements in it. This script installs InfluxDB 1, 2 or 3 from the official InfluxData repository.
+[InfluxDB](https://www.influxdata.com/) is a time series database: home automation software, monitoring agents and dashboards such as [Grafana](grafana.md) store and read measurements in it. This script installs InfluxDB 1, 2 or 3 from the official InfluxData repository.
 
 > [!IMPORTANT]
 > - Run the commands on this page in the Shell of the Proxmox VE host (node > Shell).
@@ -57,6 +57,8 @@ Chronograf and Telegraf are not installed. Both come from the InfluxData reposit
 
 - **Chronograf** (`apt install chronograf`): web interface made for InfluxDB 1, also usable with InfluxDB 2 and 3 through InfluxQL.
 - **Telegraf** (`apt install telegraf`): agent that collects metrics and writes them to InfluxDB 1, 2 or 3.
+
+To build dashboards from this data, the [Grafana script](grafana.md) creates a separate container.
 
 ## Backup and restore
 

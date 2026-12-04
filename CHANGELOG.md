@@ -4,6 +4,12 @@
   <p>All notable changes to this project will be documented in this file.</p>
 </div>
 
+## 2026-12-04
+
+### Added
+
+- [Grafana container](docs/lxc/grafana.md) from the official Grafana repository. **Based on** can restore its data from a backup.
+
 ## 2026-12-03
 
 ### Changed

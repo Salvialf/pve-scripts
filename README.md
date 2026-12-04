@@ -61,6 +61,7 @@ To change a setting later, see [Changing settings later](docs/settings.md).
 |---|---|---|
 | [AdGuard Home](docs/lxc/adguard-home.md) | Debian, Ubuntu, Alpine | DNS server that blocks ads and trackers for the whole network |
 | [Caddy](docs/lxc/caddy.md) | Debian, Ubuntu, Alpine | Web server and reverse proxy with automatic HTTPS |
+| [Grafana](docs/lxc/grafana.md) | Debian, Ubuntu | Dashboards and alerts for data stored in InfluxDB and other databases |
 | [InfluxDB](docs/lxc/influxdb.md) | Debian, Ubuntu | Time series database for home automation and monitoring data |
 | [Jeedom](docs/lxc/jeedom.md) | Debian | Jeedom home automation software |
 | [Mosquitto](docs/lxc/mosquitto.md) | Debian, Ubuntu, Alpine | MQTT broker, with its user and password set at install |
