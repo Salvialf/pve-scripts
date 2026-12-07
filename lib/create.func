@@ -41,6 +41,8 @@ default_settings() {
   GPU_DEVICE=""
   TUN="${var_tun:-no}"
   USB_DEVICES=""
+  # One "source target ro" entry per host folder, tab separated
+  HOST_FOLDERS=()
   VERBOSE="no"
   BASE_BACKUP=""
   BASE_BACKUP_LABEL=""
@@ -247,7 +249,7 @@ step_base_backup() {
 # Puts the container config of backup $1 into the settings, $2 being the backed up container's ID
 # Keys missing from the config take Proxmox's defaults
 apply_backup_config() {
-  local config line key value os="" cores="" memory="" rootfs="" net0="" size part ip="dhcp" gw="" bridge="" devices="" path
+  local config line key value os="" cores="" memory="" rootfs="" net0="" size part ip="dhcp" gw="" bridge="" devices="" mounts="" path entry
   config=$(pvesm extractconfig "$1" 2>/dev/null) || true
   ONBOOT="no"
   UNPRIVILEGED="0"
@@ -276,6 +278,7 @@ apply_backup_config() {
       rootfs) rootfs="$value" ;;
       net0) net0="$value" ;;
       dev[0-9]*) devices+="${value%%,*}"$'\n' ;;
+      mp[0-9]*) mounts+="$value"$'\n' ;;
     esac
   done <<< "$config"
 
@@ -337,6 +340,17 @@ apply_backup_config() {
         /dev/dri/renderD*) GPU_DEVICE="${path##*/}" ;;
       esac
     done <<< "$devices"
+  fi
+
+  # The host folders still on the host, else the defaults stay
+  if [ "${var_devices:-no}" == "yes" ] && [ -n "$mounts" ]; then
+    HOST_FOLDERS=()
+    while IFS= read -r value; do
+      entry=$(mount_entry "$value")
+      if [ -n "$entry" ] && [ -d "${entry%%$'\t'*}" ]; then
+        HOST_FOLDERS+=("$entry")
+      fi
+    done <<< "${mounts%$'\n'}"
   fi
 
   # Checks every VM and container of the cluster, like step_ct_id
@@ -902,8 +916,61 @@ step_usb_serial() {
   done
 }
 
+# Host folders for tools/lxc-host-folder.sh, checked here so the tool can't fail after pct create
+step_host_folders() {
+  local menu i source target ro label choice
+  while true; do
+    menu=("done" "Done" "add" "Add a folder")
+    for i in "${!HOST_FOLDERS[@]}"; do
+      IFS=$'\t' read -r source target ro <<< "${HOST_FOLDERS[i]}"
+      label="$source -> $target"
+      if [ "$ro" == "yes" ]; then
+        label+=" (read-only)"
+      fi
+      menu+=("$i" "$label")
+    done
+    choice=$(wt --title "HOST FOLDERS" --notags --menu "Mount host folders in the container?\nChoose a folder to remove it" "${menu[@]}") || return
+    case "$choice" in
+      done) return ;;
+      add) add_host_folder ;;
+      *)
+        if wt --title "HOST FOLDERS" --defaultno --yesno "Remove ${HOST_FOLDERS[choice]%%$'\t'*} from the container?"; then
+          unset 'HOST_FOLDERS[choice]'
+          HOST_FOLDERS=("${HOST_FOLDERS[@]}")
+        fi ;;
+    esac
+  done
+}
+
+# Back from a question returns to step_host_folders' list
+add_host_folder() {
+  local source="" target ro="no" hint error
+  hint=$(host_mounts)
+  while true; do
+    source=$(wt --title "HOST FOLDER" --inputbox "Set the host folder to mount in the container${hint:+\nDisks and shares mounted on the host: $hint}" "$source") || return 0
+    error=$(mount_source_error "$source")
+    [ -n "$error" ] || break
+    wt --title "HOST FOLDER" --msgbox "$error"
+  done
+  target="/srv/$(basename "$source")"
+  while true; do
+    target=$(wt --title "CONTAINER PATH" --inputbox "Set where $source shows in the container" "$target") || return 0
+    error=$(mount_target_error "$target")
+    if [ -z "$error" ] && grep -qxF "$target" <<< "$(printf '%s\n' "${HOST_FOLDERS[@]}" | cut -f2)"; then
+      error="Another folder is already mounted on $target"
+    fi
+    [ -n "$error" ] || break
+    wt --title "CONTAINER PATH" --msgbox "$error"
+  done
+  if wt --title "READ-ONLY" --yesno "Mount it read-only?\nThe container can read the files but not change them"; then
+    ro="yes"
+  fi
+  # Proxmox refuses symlinks in the path
+  HOST_FOLDERS+=("$(realpath "$source")"$'\t'"$target"$'\t'"$ro")
+}
+
 settings_devices() {
-  run_steps step_gpu step_tun step_usb_serial
+  run_steps step_gpu step_tun step_usb_serial step_host_folders
 }
 
 summary_devices() {
@@ -916,6 +983,9 @@ summary_devices() {
   fi
   if [ -n "$USB_DEVICES" ]; then
     parts+=("USB serial ($(wc -w <<< "$USB_DEVICES"))")
+  fi
+  if [ ${#HOST_FOLDERS[@]} -gt 0 ]; then
+    parts+=("Host folders (${#HOST_FOLDERS[@]})")
   fi
   list=$(join_list "${parts[@]}")
   echo "${list:-none}"
@@ -1153,8 +1223,11 @@ create_container() {
   msg_ok "LXC container ${BL}$CT_ID${CL} ${GN}was successfully created"
 }
 
+# Once per tool, lxc-host-folder.sh runs for each host folder
 download_tool() {
-  download "TOOL_SCRIPTS[$1]" "tools/$1"
+  if [ -z "${TOOL_SCRIPTS[$1]:-}" ]; then
+    download "TOOL_SCRIPTS[$1]" "tools/$1"
+  fi
 }
 
 # Runs tools/$1 on the container being created, with the functions already loaded here. The other arguments are the tool's variables
@@ -1175,6 +1248,7 @@ download_install_files() {
 
 # Calls $1 for each device setting with its tool and the tool's variables: download_tool, then run_tool before the first start
 device_tools() {
+  local entry source target ro
   if [ -n "$GPU_DEVICE" ]; then
     "$1" lxc-gpu.sh GPU_DEVICE="$GPU_DEVICE"
   fi
@@ -1184,6 +1258,10 @@ device_tools() {
   if [ -n "$USB_DEVICES" ]; then
     "$1" lxc-usb-serial.sh USB_DEVICES="$USB_DEVICES"
   fi
+  for entry in "${HOST_FOLDERS[@]}"; do
+    IFS=$'\t' read -r source target ro <<< "$entry"
+    "$1" lxc-host-folder.sh MOUNT_SOURCE="$source" MOUNT_TARGET="$target" MOUNT_READONLY="$ro"
+  done
 }
 
 start_container() {
@@ -1244,11 +1322,25 @@ network_check() {
   msg_ok "DNS resolved github.com to ${BL}$resolved_ip"
 }
 
+# The groups of the host folders as the container sees them, for the app's user
+mount_gids() {
+  local entry gid gids=()
+  for entry in "${HOST_FOLDERS[@]}"; do
+    gid=$(host_id_in_ct "$(stat -c '%g' "${entry%%$'\t'*}")")
+    # Never the root group
+    if [ -n "$gid" ] && [ "$gid" != "0" ] && [[ " ${gids[*]} " != *" $gid "* ]]; then
+      gids+=("$gid")
+    fi
+  done
+  echo "${gids[*]}"
+}
+
 run_install() {
+  MOUNT_GIDS=$(mount_gids)
   # Loaded by the install script
   export COMMON_FUNC INSTALL_FUNC
   # Read by the install functions inside the container
-  export APP APP_SLUG TIMEZONE ROOT_PASSWORD ROOT_SSH DISABLE_IPV6 APT_CACHER VERBOSE var_nodejs var_apt_repository
+  export APP APP_SLUG TIMEZONE ROOT_PASSWORD ROOT_SSH DISABLE_IPV6 APT_CACHER VERBOSE var_nodejs var_apt_repository MOUNT_GIDS
   # The install script runs in bash, missing from the Alpine template
   if [ "$var_os" == "alpine" ] && ! ct_exec apk add bash &>/dev/null; then
     msg_error "Unable to install bash in the container, check its network settings"
@@ -1347,7 +1439,7 @@ Created with <a href="$REPO_URL" target="_blank">pve-scripts</a> &middot; <a hre
 EOF
     if [ "${var_devices:-no}" == "yes" ]; then
       echo
-      echo "**Devices:** host devices can be added or removed with the <a href=\"$REPO_URL#tools\" target=\"_blank\">tools</a>."
+      echo "**Devices:** host devices and folders can be added or removed with the <a href=\"$REPO_URL#tools\" target=\"_blank\">tools</a>."
     fi
     # The lxc script's own lines, if any
     if declare -F app_description >/dev/null; then

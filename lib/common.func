@@ -60,6 +60,70 @@ gpu_vendor() {
   esac
 }
 
+# The id a host uid or gid shows as in container $CT_ID, nothing when it shows as nobody
+host_id_in_ct() {
+  # An unprivileged container's ids 0 to 65535 are the host's 100000 to 165535
+  if ! grep -q '^unprivileged: 1' <<< "$(pct config "$CT_ID")"; then
+    echo "$1"
+  elif [ "$1" -ge 100000 ] && [ "$1" -lt 165536 ]; then
+    echo $(($1 - 100000))
+  fi
+}
+
+# A mpN value as "source target ro", tab separated, nothing for a disk on a storage or a device
+mount_entry() {
+  local source target="" ro="no" part parts
+  source="${1%%,*}"
+  source="${source#volume=}"
+  [[ "$source" == /* && "$source" != /dev/* ]] || return 0
+  IFS=',' read -ra parts <<< "${1#*,}"
+  for part in "${parts[@]}"; do
+    case "$part" in
+      mp=*) target="${part#mp=}" ;;
+      ro=1) ro="yes" ;;
+    esac
+  done
+  printf '%s\t%s\t%s\n' "$source" "$target" "$ro"
+}
+
+# Disks and network shares mounted on the host, where folders to share usually are
+host_mounts() {
+  findmnt -rn -o TARGET,SOURCE,FSTYPE | awk '($2 ~ /^\/dev\// || $3 ~ /^(cifs|smb3|nfs|nfs4)$/) && $1 != "/" && $1 !~ /^\/boot(\/|$)/ {print $1}' | paste -sd ' ' || true
+}
+
+# Proxmox warns against mounting the host's system folders, and a mount over the container's would break it
+system_folder() {
+  case "$1" in
+    / | /bin | /lib | /lib64 | /root | /sbin | /tmp | /var) return 0 ;;
+    /boot | /boot/* | /dev | /dev/* | /etc | /etc/* | /proc | /proc/* | /run | /run/* | /sys | /sys/* | /usr | /usr/*) return 0 ;;
+  esac
+  return 1
+}
+
+# Why the host folder $1 can't be mounted in a container, nothing when it can
+mount_source_error() {
+  if [[ "$1" != /* ]]; then
+    echo "Give the full path of the host folder, starting with /"
+  elif [ ! -d "$1" ]; then
+    echo "$1 is not a folder on this host"
+  elif [[ "$1" == *,* ]]; then
+    echo "The path can't contain a comma"
+  elif system_folder "$(realpath "$1")"; then
+    echo "$1 is a system folder of the host"
+  fi
+}
+
+# Why $1 can't be a mount path in a container, nothing when it can
+mount_target_error() {
+  if [[ "$1" != /* ]]; then
+    echo "Give the full path in the container, starting with /"
+  elif [[ "$1" == *,* ]]; then
+    echo "The path can't contain a comma"
+  elif system_folder "$1"; then
+    echo "$1 is a system folder of the container"
+  fi
+}
+
 # Shows the script's LOGO, except for a tool run by create.func (HEADER=no)
 header_info() {
   if [ "${HEADER:-}" == "no" ]; then

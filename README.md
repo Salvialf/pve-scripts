@@ -40,7 +40,7 @@ The script opens a settings menu with the container's recommended settings. Its 
 | Network | Bridge, DHCP or static IPv4 and gateway, IPv6, VLAN, MAC address, MTU |
 | DNS | DNS server, search domain |
 | Options | Start at boot, Docker support, APT-Cacher, verbose mode |
-| Devices | GPU, TUN device, USB serial devices (distribution containers and apps that use them) |
+| Devices | GPU, TUN device, USB serial devices, host folders (distribution containers and apps that use them) |
 | *App name* | The app's own settings when it has any |
 
 To recreate a container with this script, for example on another distribution, back it up then destroy it and choose its backup in **Based on**: the new container keeps its ID, hostname, MAC address and IP settings.
@@ -82,7 +82,7 @@ To change a setting later, see [Changing settings later](docs/settings.md).
 
 Each tool does one task and can be run on its own, at any time:
 
-- Container tools act on an existing container, for example to give it one of the host's devices. The device tools are the same scripts the Devices category of the settings menu runs when creating a container.
+- Container tools act on an existing container, for example to give it one of the host's devices or folders. These tools are the same scripts the Devices category of the settings menu runs when creating a container.
 - Host tools act on the Proxmox VE host itself.
 
 Run them in the Shell of the Proxmox VE host (node > Shell), with the command given on each tool's page.
@@ -92,6 +92,7 @@ Run them in the Shell of the Proxmox VE host (node > Shell), with the command gi
 | Tool | Description |
 |---|---|
 | [GPU device](docs/tools/lxc-gpu.md) | Gives a container the host's GPU for hardware acceleration (video transcoding, camera streams, AI features) |
+| [Host folders](docs/tools/lxc-host-folder.md) | Mounts host folders in a container (media library, disk or network share mounted on the host) |
 | [TUN device](docs/tools/lxc-tun.md) | Gives a container the host's TUN device (VPNs and other network tunnels) |
 | [USB serial devices](docs/tools/lxc-usb-serial.md) | Gives a container the host's USB serial devices (Zigbee or Z-Wave keys, modems, UPS cables...) |
 

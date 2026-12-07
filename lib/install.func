@@ -165,6 +165,27 @@ enable_service() {
   fi
 }
 
+# Adds the app's user $1 to the groups of the host folders mounted at creation, created as host<gid> when missing
+mount_groups() {
+  local gid group
+  for gid in $MOUNT_GIDS; do
+    group=$(awk -F: -v gid="$gid" '$3 == gid {print $1; exit}' /etc/group)
+    if [ -z "$group" ]; then
+      group="host$gid"
+      if is_alpine; then
+        addgroup -g "$gid" "$group"
+      else
+        groupadd -g "$gid" "$group"
+      fi
+    fi
+    if is_alpine; then
+      addgroup "$1" "$group"
+    else
+      usermod -aG "$group" "$1"
+    fi
+  done
+}
+
 # Repository $1 signed by the key at URL $2, with URI $3, suite $4 and components $5...
 apt_repository() {
   local name="$1" key="$2" uri="$3" suite="$4"

@@ -43,15 +43,20 @@ tool_lxc_lines() {
   exit 0
 }
 
-# Proxmox's device passthrough on the first free devN, shown in the container's Resources
-tool_add_device() {
+# The first free $1N key (dev, mp)
+tool_free_key() {
   local index=0 config
-  # With the changes waiting for a restart, so two devices added in a row don't share a devN
+  # With the changes waiting for a restart, so two keys added in a row don't clash
   config=$(pct config "$CT_ID")
-  while grep -q "^dev$index:" <<< "$config"; do
+  while grep -q "^$1$index:" <<< "$config"; do
     index=$((index + 1))
   done
-  pct set "$CT_ID" "-dev$index" "$1"
+  echo "$1$index"
+}
+
+# Proxmox's device passthrough on the first free devN, shown in the container's Resources
+tool_add_device() {
+  pct set "$CT_ID" "-$(tool_free_key dev)" "$1"
 }
 
 # Passes each host device through with group $1, skipping the missing ones and those the container already has
@@ -77,9 +82,9 @@ tool_add_devices() {
   fi
 }
 
-# Asks only when pct pending still lists a device change: Proxmox VE 9 applies an added device at once, 8 waits for the restart
+# Asks only when pct pending still lists a device or mount change: Proxmox VE 9 applies an added one at once, 8 waits for the restart, a removed mount always does
 tool_offer_restart() {
-  if grep -q running <<< "$(pct status "$CT_ID")" && grep -qE '^(new|del) dev[0-9]+:' <<< "$(pct pending "$CT_ID")"; then
+  if grep -q running <<< "$(pct status "$CT_ID")" && grep -qE '^(new|del) (dev|mp)[0-9]+:' <<< "$(pct pending "$CT_ID")"; then
     if wt --title "${TOOL_NAME^^}" --yesno "The change only applies after a restart.\nContainer $CT_ID is running, restart it now?"; then
       msg_info "Restarting container $CT_ID"
       pct reboot "$CT_ID"

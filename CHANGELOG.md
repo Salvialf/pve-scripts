@@ -4,6 +4,12 @@
   <p>All notable changes to this project will be documented in this file.</p>
 </div>
 
+## 2026-12-07
+
+### Added
+
+- [Host folders tool](docs/tools/lxc-host-folder.md) to mount host folders in a container, also in the Devices category of the settings menu.
+
 ## 2026-12-04
 
 ### Added
