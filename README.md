@@ -65,6 +65,7 @@ To change a setting later, see [Changing settings later](docs/settings.md).
 | [InfluxDB](docs/lxc/influxdb.md) | Debian, Ubuntu | Time series database for home automation and monitoring data |
 | [Jeedom](docs/lxc/jeedom.md) | Debian | Jeedom home automation software |
 | [Mosquitto](docs/lxc/mosquitto.md) | Debian, Ubuntu, Alpine | MQTT broker, with its user and password set at install |
+| [Syncthing](docs/lxc/syncthing.md) | Debian, Ubuntu, Alpine | Keeps folders in sync between your devices without a cloud |
 | [Uptime Kuma](docs/lxc/uptime-kuma.md) | Debian, Ubuntu | Monitoring tool that notifies when a website or service goes down |
 | [Vaultwarden](docs/lxc/vaultwarden.md) | Alpine | Password manager server for the Bitwarden apps |
 | [Zigbee2MQTT](docs/lxc/zigbee2mqtt.md) | Debian, Ubuntu | Zigbee network controller that exposes its devices over MQTT |

@@ -1,41 +1,48 @@
 #!/usr/bin/env bash
-
 # Copyright (c) 2021-2024 tteck
-# Author: tteck (tteckster)
-# License: MIT
-# https://github.com/tteck/Proxmox/raw/main/LICENSE
+# Copyright (c) 2026 Salvialf
+# Author: tteck (tteckster) | Salvialf
+# License: MIT | https://github.com/Salvialf/pve-scripts/raw/main/LICENSE
+# Source: https://syncthing.net/
 
-source /dev/stdin <<< "$FUNCTIONS_FILE_PATH"
-color
-verb_ip6
-catch_errors
-setting_up_container
-network_check
-update_os
+source /dev/stdin <<< "$COMMON_FUNC"
+source /dev/stdin <<< "$INSTALL_FUNC"
+prepare_container
 
-msg_info "Installing Dependencies"
-$STD apt-get install -y curl
-$STD apt-get install -y sudo
-$STD apt-get install -y mc
-$STD apt-get install -y gnupg
-msg_ok "Installed Dependencies"
+# Before the package, which keeps an existing user. Takes the first host folder's owner, so the files Syncthing writes belong to it
+msg_info "Creating the syncthing user"
+uid="${MOUNT_UIDS%% *}"
+if is_alpine; then
+  $STD addgroup -S ${uid:+-g "$uid"} syncthing
+  $STD adduser -S -D -H -h /var/lib/syncthing -s /sbin/nologin -G syncthing ${uid:+-u "$uid"} syncthing
+else
+  $STD groupadd --system ${uid:+--gid "$uid"} syncthing
+  # Warns that a uid from 1000 isn't a system one
+  $STD useradd --system ${uid:+--uid "$uid"} --gid syncthing --home-dir /var/lib/syncthing --shell /usr/sbin/nologin syncthing
+fi
+msg_ok "Created the syncthing user${uid:+ (uid $uid)}"
 
 msg_info "Installing Syncthing"
-curl -sL -o /usr/share/keyrings/syncthing-archive-keyring.gpg https://syncthing.net/release-key.gpg
-sh -c 'echo "deb [signed-by=/usr/share/keyrings/syncthing-archive-keyring.gpg] https://apt.syncthing.net/ syncthing stable" > /etc/apt/sources.list.d/syncthing.list'
-$STD apt-get update
-$STD apt-get install -y syncthing
-$STD systemctl enable syncthing@root.service
-systemctl start syncthing@root.service
-sleep 5
-sed -i "{s/127.0.0.1:8384/0.0.0.0:8384/g}" /root/.local/state/syncthing/config.xml
-systemctl restart syncthing@root.service
+if is_alpine; then
+  install_packages syncthing syncthing-openrc
+else
+  apt_repository $var_apt_repository
+  $STD apt-get update
+  install_packages syncthing
+fi
 msg_ok "Installed Syncthing"
 
-motd_ssh
-customize
+# SYNCTHING_GUI_USER and SYNCTHING_GUI_PASSWORD are exported by lxc/syncthing.sh
+msg_info "Configuring Syncthing"
+home=/var/lib/syncthing/.local/state/syncthing
+printf '%s\n' "$SYNCTHING_GUI_PASSWORD" | $STD syncthing generate --home="$home" --gui-user="$SYNCTHING_GUI_USER" --gui-password=-
+sed -i 's|<address>127.0.0.1:8384</address>|<address>0.0.0.0:8384</address>|' "$home/config.xml"
+chown -R syncthing:syncthing /var/lib/syncthing
+if is_alpine; then
+  enable_service syncthing
+else
+  enable_service syncthing@syncthing
+fi
+msg_ok "Configured Syncthing"
 
-msg_info "Cleaning up"
-$STD apt-get -y autoremove
-$STD apt-get -y autoclean
-msg_ok "Cleaned"
+finish_container

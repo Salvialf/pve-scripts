@@ -6,6 +6,10 @@
 
 ## 2026-12-08
 
+### Added
+
+- [Syncthing container](docs/lxc/syncthing.md) from the official Syncthing repository. It runs as the owner of its host folders, and **Based on** can restore its data from a backup.
+
 ### Changed
 
 - The Devices category only shows the settings the app uses, or those a **Based on** backup brings.

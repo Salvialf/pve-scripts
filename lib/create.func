@@ -1336,25 +1336,26 @@ network_check() {
   msg_ok "DNS resolved github.com to ${BL}$resolved_ip"
 }
 
-# The groups of the host folders as the container sees them, for the app's user
-mount_gids() {
-  local entry gid gids=()
+# The owners (stat format %u) or groups (%g) of the host folders as the container sees them, for the app's user
+mount_ids() {
+  local entry id ids=()
   for entry in "${HOST_FOLDERS[@]}"; do
-    gid=$(host_id_in_ct "$(stat -c '%g' "${entry%%$'\t'*}")")
-    # Never the root group
-    if [ -n "$gid" ] && [ "$gid" != "0" ] && [[ " ${gids[*]} " != *" $gid "* ]]; then
-      gids+=("$gid")
+    id=$(host_id_in_ct "$(stat -c "$1" "${entry%%$'\t'*}")")
+    # Never root
+    if [ -n "$id" ] && [ "$id" != "0" ] && [[ " ${ids[*]} " != *" $id "* ]]; then
+      ids+=("$id")
     fi
   done
-  echo "${gids[*]}"
+  echo "${ids[*]}"
 }
 
 run_install() {
-  MOUNT_GIDS=$(mount_gids)
+  MOUNT_UIDS=$(mount_ids %u)
+  MOUNT_GIDS=$(mount_ids %g)
   # Loaded by the install script
   export COMMON_FUNC INSTALL_FUNC
   # Read by the install functions inside the container
-  export APP APP_SLUG TIMEZONE ROOT_PASSWORD ROOT_SSH DISABLE_IPV6 APT_CACHER VERBOSE var_nodejs var_apt_repository MOUNT_GIDS
+  export APP APP_SLUG TIMEZONE ROOT_PASSWORD ROOT_SSH DISABLE_IPV6 APT_CACHER VERBOSE var_nodejs var_apt_repository MOUNT_UIDS MOUNT_GIDS
   # The install script runs in bash, missing from the Alpine template
   if [ "$var_os" == "alpine" ] && ! ct_exec apk add bash &>/dev/null; then
     msg_error "Unable to install bash in the container, check its network settings"
