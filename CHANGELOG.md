@@ -4,6 +4,12 @@
   <p>All notable changes to this project will be documented in this file.</p>
 </div>
 
+## 2026-12-08
+
+### Changed
+
+- The Devices category only shows the settings the app uses, or those a **Based on** backup brings.
+
 ## 2026-12-07
 
 ### Added

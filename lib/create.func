@@ -327,8 +327,8 @@ apply_backup_config() {
     fi
   fi
 
-  # The devN lines of our tools, else the defaults stay
-  if [ "${var_devices:-no}" == "yes" ] && [ -n "$devices" ]; then
+  # The devN lines of our tools, even those the app doesn't offer, else the defaults stay
+  if [ -n "$devices" ]; then
     GPU_DEVICE=""
     TUN="no"
     USB_DEVICES=""
@@ -343,7 +343,7 @@ apply_backup_config() {
   fi
 
   # The host folders still on the host, else the defaults stay
-  if [ "${var_devices:-no}" == "yes" ] && [ -n "$mounts" ]; then
+  if [ -n "$mounts" ]; then
     HOST_FOLDERS=()
     while IFS= read -r value; do
       entry=$(mount_entry "$value")
@@ -859,8 +859,14 @@ summary_options() {
   echo "${list:-none}"
 }
 
+# True when the lxc script's var_tools offers tools/lxc-$1.sh
+offers_tool() {
+  [[ " ${var_tools:-} " == *" $1 "* ]]
+}
+
 # Render nodes only, like tools/lxc-gpu.sh. Hidden without a GPU: unlike a USB key, one can't be plugged in meanwhile
 step_gpu() {
+  offers_tool gpu || [ -n "$GPU_DEVICE" ] || return 2
   local menu=("none" "None") path gpu
   for path in /dev/dri/renderD*; do
     [ -e "$path" ] || continue
@@ -878,6 +884,7 @@ step_gpu() {
 }
 
 step_tun() {
+  offers_tool tun || [ "$TUN" == "yes" ] || return 2
   local tun text="Give the container the TUN device?\nNeeded by VPNs and other network tunnels"
   if [ -n "${var_tun_note:-}" ]; then
     text+="\n$var_tun_note"
@@ -888,6 +895,7 @@ step_tun() {
 
 # Listed again at each Yes, so a device plugged in meanwhile shows up
 step_usb_serial() {
+  offers_tool usb-serial || [ -n "$USB_DEVICES" ] || return 2
   local list path name answer selected rc
   while true; do
     answer=$(wt --title "USB SERIAL DEVICES" --notags --default-item "$([ -n "$USB_DEVICES" ] && echo yes || echo no)" --menu "Give the container USB serial devices?\nZigbee or Z-Wave keys, modems, UPS cables" "yes" "Yes" "no" "No") || return
@@ -918,6 +926,7 @@ step_usb_serial() {
 
 # Host folders for tools/lxc-host-folder.sh, checked here so the tool can't fail after pct create
 step_host_folders() {
+  offers_tool host-folder || [ ${#HOST_FOLDERS[@]} -gt 0 ] || return 2
   local menu i source target ro label choice
   while true; do
     menu=("done" "Done" "add" "Add a folder")
@@ -991,6 +1000,11 @@ summary_devices() {
   echo "${list:-none}"
 }
 
+# The app offers device tools, or the backup brought devices or folders
+shows_devices() {
+  [ -n "${var_tools:-}" ] || [ "$(summary_devices)" != "none" ]
+}
+
 settings_app() {
   run_steps "${app_settings[@]}"
 }
@@ -1046,7 +1060,7 @@ settings_menu() {
       "dns" "$(menu_line DNS "$(summary_dns)")"
       "options" "$(menu_line Options "$(summary_options)")"
     )
-    if [ "${var_devices:-no}" == "yes" ]; then
+    if shows_devices; then
       menu+=("devices" "$(menu_line Devices "$(summary_devices)")")
     fi
     if [ -n "${app_settings[*]:-}" ]; then
@@ -1114,7 +1128,7 @@ settings_summary() {
     echo "APT-Cacher: ${APT_CACHER:-none}"
   fi
   echo "Verbose mode: $([ "$VERBOSE" == "yes" ] && echo enabled || echo disabled)"
-  if [ "${var_devices:-no}" == "yes" ]; then
+  if shows_devices; then
     echo "Devices: $(summary_devices)"
   fi
   # App-specific lines, optionally defined by lxc/<app>.sh
@@ -1437,7 +1451,7 @@ Created with <a href="$REPO_URL" target="_blank">pve-scripts</a> &middot; <a hre
 
 **Update:** run \`update\` in the container's console.
 EOF
-    if [ "${var_devices:-no}" == "yes" ]; then
+    if shows_devices; then
       echo
       echo "**Devices:** host devices and folders can be added or removed with the <a href=\"$REPO_URL#tools\" target=\"_blank\">tools</a>."
     fi

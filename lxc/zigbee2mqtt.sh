@@ -24,7 +24,7 @@ var_ram="1024"
 var_os_supported="debian ubuntu"
 var_tags="smarthome"
 var_onboot="yes"
-var_devices="yes"
+var_tools="usb-serial"
 var_install_path="/opt/zigbee2mqtt"
 var_data="/opt/zigbee2mqtt/data"
 # Zigbee2MQTT doesn't support Node.js 26 yet, and Node.js 25+ no longer ships corepack

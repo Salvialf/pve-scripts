@@ -18,7 +18,7 @@ EOF
 APP="Debian"
 var_os_supported="debian"
 var_tags="distro"
-var_devices="yes"
+var_tools="gpu tun usb-serial host-folder"
 var_color_primary="color125"
 init_script
 
